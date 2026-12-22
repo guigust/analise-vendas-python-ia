@@ -14,6 +14,7 @@ Concluído nesta fase:
 - exploração dos pedidos, itens, clientes, produtos, categorias e status;
 - análise dos relacionamentos entre as tabelas;
 - preservação dos pedidos sem itens durante a junção exploratória;
+- definição do contrato analítico preliminar para granularidade, categorias, status e receitas;
 - geração local preliminar de `data/processed/sales.csv` pelo notebook.
 
 Ainda não implementado:
@@ -25,7 +26,7 @@ Ainda não implementado:
 - testes automatizados;
 - validação completa da aplicação ponta a ponta.
 
-O contrato final do arquivo `sales.csv` ainda precisa ser aprovado antes da extração da lógica do notebook para módulos reutilizáveis.
+O contrato analítico foi definido para orientar a implementação. O pipeline reutilizável, os testes e a confirmação do denominador da taxa de cancelamento ainda estão pendentes.
 
 ## Fonte dos dados
 
@@ -75,6 +76,33 @@ uv run pytest --collect-only -q
 
 Nesta fase, a coleta informa que ainda não existem testes implementados.
 
+## Contrato analítico definido
+
+- A base principal será mantida em uma linha por item.
+- Métricas de pedidos usarão `order_id` distinto; métricas de clientes usarão `customer_unique_id` distinto.
+- O filtro de categoria exibirá somente os itens da categoria selecionada, mesmo quando o pedido possuir itens de outras categorias.
+- Somente `delivered` representa venda concluída.
+- Somente `canceled` representa cancelamento confirmado.
+- `unavailable` será tratado como exceção operacional própria.
+- `created`, `approved`, `processing`, `invoiced` e `shipped` serão analisados como etapas do fluxo da venda.
+- Serão calculadas separadamente a receita de itens (`price`), a receita de frete (`freight_value`) e a receita composta (`price + freight_value`).
+
+Essas regras foram definidas como contrato de produto, mas ainda precisam ser implementadas no pipeline e cobertas por testes.
+
+## Escopo do painel previsto
+
+O painel será uma interface visual mínima e interativa, não apenas uma tela decorativa para o chat. O escopo planejado inclui:
+
+- cards de receita de itens, frete e receita composta;
+- pedidos distintos, clientes distintos e ticket médio;
+- métrica própria para pedidos `unavailable`;
+- filtro de categoria aplicado somente aos itens da categoria selecionada;
+- filtro de status com seleção única, inicialmente em `delivered`;
+- gráfico mensal da receita composta;
+- distribuição dos pedidos por status.
+
+O dashboard e o chat serão interfaces separadas e utilizarão as mesmas funções de métricas em Python. O painel ainda não foi implementado; esta seção registra o escopo aprovado para a próxima etapa.
+
 ## Estrutura atual
 
 ```text
@@ -83,7 +111,8 @@ Projeto_Final/
 │   ├── raw/                  arquivos originais locais
 │   └── processed/            artefatos derivados locais
 ├── notebooks/
-│   └── 01_exploracao_olist.ipynb
+│   ├── 01_exploracao_olist.ipynb
+│   └── 02_analise_status_metricas_olist.ipynb
 ├── scripts/
 │   └── check_env.sh
 ├── src/
@@ -112,6 +141,8 @@ O notebook `notebooks/01_exploracao_olist.ipynb` registra a investigação da ba
 
 A lógica de negócio ainda será extraída do notebook para módulos Python reutilizáveis, evitando duplicação entre análise, painel e chat.
 
+O notebook `notebooks/02_analise_status_metricas_olist.ipynb` foi criado para analisar exclusivamente o `data/processed/sales.csv` gerado pelo notebook 01. Ele organiza, célula a célula, as orientações Markdown e as células de implementação da validação dos status, das três receitas, do filtro por categoria, da exceção `unavailable`, da composição dos pedidos e das alternativas para a taxa de cancelamento. As células de código permanecem vazias para serem implementadas durante o estudo.
+
 ### Como reproduzir a base de estudos nesta fase
 
 1. Baixe o dataset diretamente do [Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
@@ -129,7 +160,8 @@ A lógica de negócio ainda será extraída do notebook para módulos Python reu
    uv run jupyter lab
    ```
 
-6. Execute as células do notebook em ordem.
+6. Execute as células do notebook `01_exploracao_olist.ipynb` em ordem para gerar o `sales.csv` preliminar.
+7. Abra e execute as células do notebook `02_analise_status_metricas_olist.ipynb` em ordem para analisar o arquivo gerado.
 
 Na etapa atual, o notebook parte dos pedidos, realiza junções à esquerda com itens, clientes, produtos e tradução de categorias, preserva pedidos sem itens e grava uma versão preliminar em `data/processed/sales.csv` usando `;` como separador e vírgula como separador decimal.
 
@@ -149,11 +181,11 @@ Esses números documentam a exploração atual. Eles não representam ainda mét
 
 ## Próximas etapas
 
-1. aprovar o contrato de `sales.csv`;
-2. definir as regras de status, receita, cancelamento, data e categorias ausentes;
+1. confirmar o denominador da taxa de cancelamento;
+2. continuar a validação exploratória das regras no notebook;
 3. implementar o pipeline reutilizável;
 4. criar os testes de dados e métricas;
-5. implementar o painel;
+5. implementar o painel mínimo interativo conforme o escopo definido;
 6. implementar o chat e suas ferramentas;
 7. validar a consistência entre as diferentes interfaces;
 8. atualizar esta documentação com instruções de execução comprovadas;
