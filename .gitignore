@@ -1,0 +1,36 @@
+# Ambiente Python e UV
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Segredos e configurações locais
+.env
+.env.*
+!.env.example
+
+# Dados brutos e arquivos compactados locais
+/data/raw/*
+!/data/raw/.gitkeep
+/data/raw/*.zip
+/archive.zip
+
+# Artefatos locais gerados
+/data/processed/*
+!/data/processed/.gitkeep
+
+# Arquivos de orientação e histórico local
+AGENTS.md
+roteiro.md
+roteiro_dev.md
+
+# Arquivos do sistema e logs
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
