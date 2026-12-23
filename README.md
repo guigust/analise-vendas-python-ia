@@ -50,7 +50,19 @@ A página do Kaggle informa a licença [CC BY-NC-SA 4.0](https://creativecommons
 
 Este projeto deve manter a atribuição à Olist, o link da fonte, o link da licença e a indicação das transformações realizadas. A finalidade registrada para este projeto é estudo e portfólio, sem exploração comercial.
 
-Os arquivos brutos e o `sales.csv` derivado permanecem fora do versionamento nesta fase. O repositório publica o código, o notebook e a documentação necessários para reproduzir a geração local da base de estudos.
+Os arquivos brutos e o `sales.csv` de rastreabilidade permanecem fora do versionamento. Para permitir a execução imediata e a reprodutibilidade da aplicação, somente o `data/processed/sales_clean.csv` será publicado. A procedência e as transformações estão documentadas em [`data/LICENSE.md`](data/LICENSE.md).
+
+### Reprodutibilidade da base publicada
+
+O `sales_clean.csv` é uma adaptação derivada dos cinco arquivos originais listados acima. Para reproduzir o processo completo:
+
+1. Baixe a versão utilizada diretamente do [Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
+2. Extraia os arquivos em `data/raw/`.
+3. Execute o notebook `01_exploracao_olist.ipynb` para reconstruir o `sales.csv` de rastreabilidade.
+4. Execute o notebook `02_analise_status_metricas_olist.ipynb` para aplicar o de/para, gerar as estatísticas e reconstruir o `sales_clean.csv`.
+5. Compare o arquivo regenerado com o `sales_clean.csv` publicado, considerando a versão dos arquivos de origem e as transformações documentadas.
+
+O arquivo publicado permite rodar a aplicação sem baixar os dados brutos; os notebooks permitem auditar o caminho de transformação ponto a ponto.
 
 ### Colunas derivadas do `sales.csv`
 
@@ -70,7 +82,7 @@ As colunas originais são preservadas. O notebook também gera colunas adicionai
 
 ### Dataset limpo para a aplicação
 
-O arquivo `data/processed/sales_clean.csv` é a versão destinada ao uso futuro da aplicação. Ele contém somente as colunas selecionadas para o produto, com nomes padronizados em português, status traduzidos e sem os campos exploratórios de preço mínimo.
+O arquivo `data/processed/sales_clean.csv` é a versão destinada ao uso da aplicação e será o único arquivo de dados versionado. Ele contém somente as colunas selecionadas para o produto, com nomes padronizados em português, status traduzidos e sem os campos exploratórios de preço mínimo.
 
 O `sales.csv` continua sendo a base de rastreabilidade completa. As tabelas auxiliares geradas nesta etapa são:
 
@@ -79,7 +91,7 @@ O `sales.csv` continua sendo a base de rastreabilidade completa. As tabelas auxi
 - `data/processed/column_statistics.csv` — estatísticas por coluna;
 - `data/processed/aggregated_statistics.csv` — estatísticas agregadas por status, categoria e período.
 
-Esses arquivos são artefatos locais nesta fase e permanecem fora do versionamento conforme o `.gitignore`.
+As tabelas auxiliares permanecem como artefatos locais conforme o `.gitignore`; somente `sales_clean.csv` é publicado para permitir a execução reprodutível da aplicação.
 
 ## Ambiente
 
@@ -138,7 +150,9 @@ O dashboard e o chat serão interfaces separadas e utilizarão as mesmas funçõ
 Projeto_Final/
 ├── data/
 │   ├── raw/                  arquivos originais locais
-│   └── processed/            artefatos derivados locais
+│   ├── processed/
+│   │   └── sales_clean.csv   base derivada publicada para a aplicação
+│   └── LICENSE.md            procedência, licença e transformações dos dados
 ├── notebooks/
 │   ├── 01_exploracao_olist.ipynb
 │   └── 02_analise_status_metricas_olist.ipynb
@@ -223,7 +237,7 @@ Esses números documentam a exploração atual. Eles não representam ainda mét
 7. escolher e implementar uma melhoria adicional;
 8. validar a consistência entre painel e chat;
 9. atualizar esta documentação com instruções de execução comprovadas;
-10. avaliar a publicação dos dados derivados conforme a licença aplicável.
+10. reconfirmar a licença e a procedência antes de futuras atualizações do dataset publicado.
 
 ## Observação sobre o estágio do projeto
 

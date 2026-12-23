@@ -23,6 +23,7 @@ htmlcov/
 # Artefatos locais gerados
 /data/processed/*
 !/data/processed/.gitkeep
+!/data/processed/sales_clean.csv
 
 # Arquivos de orientação e histórico local
 AGENTS.md
