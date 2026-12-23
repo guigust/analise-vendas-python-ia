@@ -52,6 +52,35 @@ Este projeto deve manter a atribuição à Olist, o link da fonte, o link da lic
 
 Os arquivos brutos e o `sales.csv` derivado permanecem fora do versionamento nesta fase. O repositório publica o código, o notebook e a documentação necessários para reproduzir a geração local da base de estudos.
 
+### Colunas derivadas do `sales.csv`
+
+As colunas originais são preservadas. O notebook também gera colunas adicionais para análise:
+
+- `sale_day`, `sale_month`, `sale_year` e `sale_hour`: partes derivadas de `order_purchase_timestamp`;
+- `item_value`: cópia numérica de `price`;
+- `item_value_with_freight`: `price + freight_value`;
+- `quantity_derived_in_order`: contagem de repetições exatas do mesmo pedido, produto, vendedor, preço e frete;
+- `reference_min_price_product_seller`: menor preço observado para o produto e vendedor;
+- `price_ratio_to_reference_min`: razão entre o preço observado e essa referência;
+- `quantity_estimated_by_min_price`: estimativa exploratória quando a razão se aproxima de um múltiplo inteiro;
+- `purchase_value_original` e `purchase_value_original_with_freight`: valores oficiais derivados dos campos originais;
+- `purchase_value_estimated_by_min_price` e `purchase_value_difference_estimate`: comparação exploratória com a hipótese do preço mínimo.
+
+`quantity_derived_in_order` e `quantity_estimated_by_min_price` não são campos originais da Olist. Eles são hipóteses analíticas e não substituem `price`, `freight_value` ou a receita oficial. A quantidade estimada pelo preço mínimo não deve ser usada automaticamente para decisões de negócio.
+
+### Dataset limpo para a aplicação
+
+O arquivo `data/processed/sales_clean.csv` é a versão destinada ao uso futuro da aplicação. Ele contém somente as colunas selecionadas para o produto, com nomes padronizados em português, status traduzidos e sem os campos exploratórios de preço mínimo.
+
+O `sales.csv` continua sendo a base de rastreabilidade completa. As tabelas auxiliares geradas nesta etapa são:
+
+- `data/processed/column_mapping.csv` — de/para das colunas;
+- `data/processed/value_mapping.csv` — de/para dos status e categorias;
+- `data/processed/column_statistics.csv` — estatísticas por coluna;
+- `data/processed/aggregated_statistics.csv` — estatísticas agregadas por status, categoria e período.
+
+Esses arquivos são artefatos locais nesta fase e permanecem fora do versionamento conforme o `.gitignore`.
+
 ## Ambiente
 
 O projeto utiliza [UV](https://docs.astral.sh/uv/) para gerenciar o ambiente e as dependências.
@@ -141,7 +170,7 @@ O notebook `notebooks/01_exploracao_olist.ipynb` registra a investigação da ba
 
 A lógica de negócio ainda será extraída do notebook para módulos Python reutilizáveis, evitando duplicação entre análise, painel e chat.
 
-O notebook `notebooks/02_analise_status_metricas_olist.ipynb` foi criado para analisar exclusivamente o `data/processed/sales.csv` gerado pelo notebook 01. Ele organiza, célula a célula, as orientações Markdown e as células de implementação da validação dos status, das três receitas, do filtro por categoria, da exceção `unavailable`, da composição dos pedidos e das alternativas para a taxa de cancelamento. As células de código permanecem vazias para serem implementadas durante o estudo.
+O notebook `notebooks/02_analise_status_metricas_olist.ipynb` analisa exclusivamente o `data/processed/sales.csv` gerado pelo notebook 01. Ele organiza, célula a célula, as orientações Markdown e as implementações da validação dos status, das três receitas, do filtro por categoria, da exceção `unavailable`, da composição dos pedidos e das alternativas para a taxa de cancelamento. O arquivo atual contém 35 células, 17 células de código executadas e outputs persistidos; ele é material de análise e estudo, não o pipeline oficial da aplicação.
 
 ### Como reproduzir a base de estudos nesta fase
 
@@ -165,7 +194,7 @@ O notebook `notebooks/02_analise_status_metricas_olist.ipynb` foi criado para an
 
 Na etapa atual, o notebook parte dos pedidos, realiza junções à esquerda com itens, clientes, produtos e tradução de categorias, preserva pedidos sem itens e grava uma versão preliminar em `data/processed/sales.csv` usando `;` como separador e vírgula como separador decimal.
 
-Esse procedimento ainda é exploratório. A geração oficial e reproduzível será transferida posteriormente para `src/data_pilot/data.py`, após a aprovação do contrato do `sales.csv`.
+Esse procedimento ainda é exploratório. A geração oficial e reproduzível será transferida posteriormente para `src/data_pilot/data.py`.
 
 ### Evidências observadas nesta fase
 
@@ -176,20 +205,25 @@ Na execução registrada do notebook e na conferência local dos arquivos foram 
 - 164 pedidos cancelados sem linha de item;
 - 99.441 pedidos preservados no dataset unificado;
 - 775 linhas sem item no `sales.csv` preliminar.
+- 17.313 linhas pertencentes a grupos com repetição exata no mesmo pedido;
+- maior quantidade derivada por repetição: 20;
+- 81.699 linhas com estimativa baseada em múltiplo do menor preço;
+- 78.866 dessas estimativas com diferença de até R$ 0,01 em relação ao valor original calculado.
 
 Esses números documentam a exploração atual. Eles não representam ainda métricas finais da aplicação.
 
 ## Próximas etapas
 
-1. confirmar o denominador da taxa de cancelamento;
-2. continuar a validação exploratória das regras no notebook;
-3. implementar o pipeline reutilizável;
-4. criar os testes de dados e métricas;
-5. implementar o painel mínimo interativo conforme o escopo definido;
-6. implementar o chat e suas ferramentas;
-7. validar a consistência entre as diferentes interfaces;
-8. atualizar esta documentação com instruções de execução comprovadas;
-9. avaliar a publicação dos dados derivados conforme a licença aplicável.
+1. transformar a preparação do `sales_clean.csv` em código reutilizável em `src/data_pilot/data.py`;
+2. criar as funções principais de métricas em `src/data_pilot/metrics.py`, inicialmente sobre pedidos `delivered`;
+3. confirmar o denominador da taxa de cancelamento e cobrir as métricas com testes;
+4. implementar o painel mínimo interativo com Streamlit e Plotly;
+5. implementar o chat via OpenRouter;
+6. descrever e executar as ferramentas de métricas pelo modelo;
+7. escolher e implementar uma melhoria adicional;
+8. validar a consistência entre painel e chat;
+9. atualizar esta documentação com instruções de execução comprovadas;
+10. avaliar a publicação dos dados derivados conforme a licença aplicável.
 
 ## Observação sobre o estágio do projeto
 
