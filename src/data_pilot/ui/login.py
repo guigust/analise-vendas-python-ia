@@ -30,13 +30,16 @@ LOGIN_STYLES = """
     }
 
     .block-container {
-        max-width: 440px;
+        width: 100%;
+        max-width: 488px;
         padding-top: 10vh;
+        padding-right: 24px;
+        padding-left: 24px;
         padding-bottom: 10vh;
     }
 
     div[data-testid="stForm"] {
-        padding: 32px;
+        padding: 36px;
         border: 0;
         border-radius: 20px;
         background: #fff;
@@ -90,11 +93,16 @@ LOGIN_STYLES = """
         border-radius: 9px;
     }
 
-    div[data-testid="stForm"] button[kind="primaryFormSubmit"] {
+    div[data-testid="stForm"] button {
         width: 100%;
         border-radius: 9px;
         background: var(--dp-primary);
         font-weight: 700;
+    }
+
+    div[data-testid="stForm"] div[data-testid="stFormSubmitButton"],
+    div[data-testid="stForm"] div:has(> div[data-testid="stFormSubmitButton"]) {
+        width: 100% !important;
     }
 
     .dp-mock-note {
@@ -103,8 +111,8 @@ LOGIN_STYLES = """
         border-radius: 10px;
         color: var(--dp-warning-text);
         background: var(--dp-warning-bg);
-        font-size: 11px;
-        line-height: 1.45;
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     @media (max-width: 520px) {
@@ -170,7 +178,11 @@ def render_login() -> None:
             type="password",
             autocomplete="current-password",
         )
-        submitted = st.form_submit_button("Entrar no protótipo", type="primary")
+        submitted = st.form_submit_button(
+            "Entrar no protótipo",
+            type="primary",
+            use_container_width=True,
+        )
 
         st.markdown(
             """
