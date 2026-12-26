@@ -8,7 +8,7 @@ from typing import Any
 import streamlit as st
 
 from data_pilot.auth.mock_auth import authenticate
-from data_pilot.auth.permissions import get_permissions
+
 
 
 SESSION_USER_KEY = "authenticated_user"
@@ -200,18 +200,12 @@ def render_login() -> None:
 
 
 def render_authenticated_view() -> None:
-    """Renderiza somente a confirmação de acesso até a próxima etapa."""
+    """Renderiza o shell interno para o usuário autenticado."""
 
     user = get_authenticated_user()
     if user is None:
         return
 
-    st.title("Data Pilot")
-    st.success(f"Login realizado. Bem-vindo(a), {user.get('name', user['username'])}!")
-    st.write(f"Perfil: **{user.get('profile', 'não informado')}**")
-    st.write("Permissões do perfil:")
-    st.write(", ".join(get_permissions(user)) or "Nenhuma permissão cadastrada.")
+    from data_pilot.ui.layout import render_internal_shell
 
-    if st.button("Sair"):
-        logout()
-        st.rerun()
+    render_internal_shell(user)
