@@ -1,0 +1,37 @@
+{
+  "users": [
+    {
+      "username": "admin",
+      "password": "demo123",
+      "name": "Administrador",
+      "profile": "admin",
+      "active": true,
+      "permissions": [
+        "dashboard",
+        "analysis",
+        "chat"
+      ]
+    },
+    {
+      "username": "analista",
+      "password": "demo123",
+      "name": "Analista",
+      "profile": "analyst",
+      "active": true,
+      "permissions": [
+        "dashboard",
+        "analysis"
+      ]
+    },
+    {
+      "username": "consulta",
+      "password": "demo123",
+      "name": "Usuário de consulta",
+      "profile": "viewer",
+      "active": true,
+      "permissions": [
+        "dashboard"
+      ]
+    }
+  ]
+}

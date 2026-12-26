@@ -16,6 +16,7 @@ Concluído nesta fase:
 - preservação dos pedidos sem itens durante a junção exploratória;
 - definição do contrato analítico preliminar para granularidade, categorias, status e receitas;
 - geração local preliminar de `data/processed/sales.csv` pelo notebook.
+- autenticação simulada no Streamlit, com estado de sessão, perfis fictícios e tela de login alinhada ao protótipo visual.
 
 Ainda não implementado:
 
@@ -27,6 +28,18 @@ Ainda não implementado:
 - validação completa da aplicação ponta a ponta.
 
 O contrato analítico foi definido para orientar a implementação. O pipeline reutilizável, os testes e a confirmação do denominador da taxa de cancelamento ainda estão pendentes.
+
+### Checkpoint atual — login simulado
+
+O login simulado foi implementado usando dados fictícios em `data/mock_users.json` e estado de sessão do Streamlit. A tela segue a composição do protótipo: fundo em gradiente, cartão central, marca `DP`, campos de acesso, botão principal e aviso de ambiente simulado. O usuário não escolhe o perfil na tela: após a autenticação, o perfil e suas permissões são obtidos da credencial válida e deverão controlar os acessos exibidos nas próximas telas. Esse mecanismo é apenas didático e não representa autenticação de produção.
+
+O checkpoint validado inclui:
+
+1. estudar `st.session_state`;
+2. implementar o login simulado;
+3. validar credencial inválida, credencial válida, perfil associado e saída da sessão.
+
+Dashboard, métricas, chat e a navegação condicional por permissões continuam pendentes e não foram iniciados nesta etapa.
 
 ## Fonte dos dados
 
