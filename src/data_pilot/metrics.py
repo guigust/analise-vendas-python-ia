@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
@@ -12,12 +13,13 @@ from data_pilot.data import validate_sales_columns
 DELIVERED_STATUS = "entregue"
 CANCELED_STATUS = "cancelado"
 UNAVAILABLE_STATUS = "indisponível"
+FilterValue = str | Sequence[str] | None
 
 
 def filter_sales(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> pd.DataFrame:
     """Filtra uma cópia lógica da base por status e categoria.
 
@@ -29,10 +31,20 @@ def filter_sales(
     filtered = data
 
     if status is not None:
-        filtered = filtered.loc[filtered["status_pedido"].eq(status)]
+        mask = (
+            filtered["status_pedido"].eq(status)
+            if isinstance(status, str)
+            else filtered["status_pedido"].isin(status)
+        )
+        filtered = filtered.loc[mask]
 
     if categoria is not None:
-        filtered = filtered.loc[filtered["categoria"].eq(categoria)]
+        mask = (
+            filtered["categoria"].eq(categoria)
+            if isinstance(categoria, str)
+            else filtered["categoria"].isin(categoria)
+        )
+        filtered = filtered.loc[mask]
 
     return filtered
 
@@ -45,8 +57,8 @@ def _distinct_count(data: pd.DataFrame, column: str) -> int:
 
 def calculate_revenue(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> dict[str, float]:
     """Calcula receita de itens, frete e receita composta."""
 
@@ -62,8 +74,8 @@ def calculate_revenue(
 
 def count_orders(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> int:
     """Conta pedidos distintos no recorte selecionado."""
 
@@ -72,8 +84,8 @@ def count_orders(
 
 def count_customers(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> int:
     """Conta clientes distintos no recorte selecionado."""
 
@@ -82,8 +94,8 @@ def count_customers(
 
 def calculate_average_ticket(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> float:
     """Calcula receita composta por pedido distinto."""
 
@@ -98,14 +110,15 @@ def calculate_average_ticket(
 
 def count_unavailable_orders(
     data: pd.DataFrame,
-    categoria: str | None = None,
+    categoria: FilterValue = None,
+    status: FilterValue = None,
 ) -> int:
-    """Conta pedidos indisponíveis sem tratá-los como cancelamentos."""
+    """Conta pedidos indisponíveis no recorte de status e categoria."""
 
-    return count_orders(
-        data,
-        status=UNAVAILABLE_STATUS,
-        categoria=categoria,
+    filtered = filter_sales(data, status=status, categoria=categoria)
+    return _distinct_count(
+        filtered.loc[filtered["status_pedido"].eq(UNAVAILABLE_STATUS)],
+        "id_pedido",
     )
 
 
@@ -138,8 +151,8 @@ def orders_by_status(data: pd.DataFrame) -> dict[str, int]:
 
 def monthly_revenue(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> pd.DataFrame:
     """Retorna a receita composta agrupada por mês de compra."""
 
@@ -147,8 +160,9 @@ def monthly_revenue(
     filtered["data_hora_compra"] = pd.to_datetime(
         filtered["data_hora_compra"], errors="coerce"
     )
-    filtered = filtered.loc[filtered["data_hora_compra"].notna()]
-    filtered["mes_compra"] = filtered["data_hora_compra"].dt.to_period("M").astype(str)
+    filtered["mes_compra"] = (
+        filtered["data_hora_compra"].dt.to_period("M").astype("string").fillna("Sem data")
+    )
 
     return (
         filtered.groupby("mes_compra", as_index=False)["valor_item_com_frete"]
@@ -158,10 +172,76 @@ def monthly_revenue(
     )
 
 
+ANALYSIS_DIMENSIONS = ("Categoria", "Status", "Mês", "Ano", "Hora da compra")
+ANALYSIS_METRICS = (
+    "Pedidos distintos", "Receita composta", "Itens", "Clientes distintos", "Ticket médio"
+)
+
+
+def _analysis_group_values(
+    data: pd.DataFrame, keys: list[str], metric: str
+) -> pd.Series:
+    """Agrega por grupo sem multiplicar pedidos pela quantidade de itens."""
+
+    grouped = data.groupby(keys, observed=True, sort=True)
+    if metric == "Pedidos distintos":
+        return grouped["id_pedido"].nunique()
+    if metric == "Clientes distintos":
+        return grouped["id_cliente"].nunique()
+    if metric == "Itens":
+        return grouped["id_item_pedido"].count()
+    revenue = grouped["valor_item_com_frete"].sum()
+    if metric == "Receita composta":
+        return revenue
+    orders = grouped["id_pedido"].nunique()
+    return (revenue / orders.where(orders.ne(0))).fillna(0)
+
+
+def build_analysis_matrix(
+    data: pd.DataFrame, row_dimension: str, column_dimension: str, metric: str
+) -> pd.DataFrame:
+    """Matriz cruzada; totais de linhas são recalculados, nunca somados."""
+
+    validate_sales_columns(data)
+    if row_dimension not in ANALYSIS_DIMENSIONS or column_dimension not in (
+        *ANALYSIS_DIMENSIONS, "Sem coluna"
+    ):
+        raise ValueError("Dimensão de análise desconhecida.")
+    if row_dimension == column_dimension:
+        raise ValueError("Selecione dimensões diferentes para linhas e colunas.")
+    if metric not in ANALYSIS_METRICS:
+        raise ValueError("Métrica de análise desconhecida.")
+    if data.empty:
+        return pd.DataFrame(columns=["Total"]).rename_axis(index=row_dimension)
+
+    dates = pd.to_datetime(data["data_hora_compra"], errors="coerce")
+    dimensions = {
+        "Categoria": data["categoria"].astype("string").fillna("Sem categoria"),
+        "Status": data["status_pedido"].astype("string").fillna("status_desconhecido"),
+        "Mês": dates.dt.to_period("M").astype("string").fillna("Sem informação"),
+        "Ano": dates.dt.year.astype("Int64").astype("string").fillna("Sem informação"),
+        "Hora da compra": dates.dt.hour.astype("Int64").astype("string").fillna("Sem informação"),
+    }
+    prepared = data.copy()
+    prepared["_analysis_row"] = dimensions[row_dimension]
+    prepared["_analysis_column"] = (
+        "Total" if column_dimension == "Sem coluna" else dimensions[column_dimension]
+    )
+
+    values = _analysis_group_values(prepared, ["_analysis_row", "_analysis_column"], metric)
+    matrix = values.unstack(fill_value=0)
+    totals = _analysis_group_values(prepared, ["_analysis_row"], metric)
+    if column_dimension != "Sem coluna":
+        matrix["Total"] = totals.reindex(matrix.index).fillna(0)
+    matrix.index.name = row_dimension
+    matrix.columns.name = column_dimension
+    return matrix
+
+
 def calculate_dashboard_metrics(
     data: pd.DataFrame,
-    status: str | None = DELIVERED_STATUS,
-    categoria: str | None = None,
+    status: FilterValue = DELIVERED_STATUS,
+    categoria: FilterValue = None,
 ) -> dict[str, Any]:
     """Agrupa os indicadores necessários aos cards do dashboard."""
 
@@ -175,7 +255,7 @@ def calculate_dashboard_metrics(
             data, status=status, categoria=categoria
         ),
         "pedidos_unavailable": count_unavailable_orders(
-            data, categoria=categoria
+            data, categoria=categoria, status=status
         ),
         "taxa_cancelamento": calculate_cancellation_rate(data),
     }

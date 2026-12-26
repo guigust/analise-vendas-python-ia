@@ -339,5 +339,9 @@ def render_internal_shell(user: Mapping[str, Any] | None) -> None:
         from data_pilot.ui.dashboard import render_dashboard
 
         render_dashboard()
+    elif active_page[0] == "analysis":
+        from data_pilot.ui.analysis import render_analysis
+
+        render_analysis()
     else:
         _render_reserved_page(active_page)

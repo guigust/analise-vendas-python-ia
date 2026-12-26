@@ -64,6 +64,32 @@ def test_category_filter_is_applied_before_revenue_and_counts() -> None:
     assert calculate_revenue(data, status=None, categoria="Tech")["receita_total"] == 79.0
 
 
+def test_multiple_statuses_and_categories_limit_revenue_and_distinct_orders() -> None:
+    data = sales_fixture()
+
+    metrics = calculate_dashboard_metrics(
+        data, status=["entregue", "indisponível"], categoria=["Casa", "Tech"]
+    )
+
+    assert metrics["receita_total"] == 52.0
+    assert metrics["pedidos"] == 2
+    assert metrics["clientes"] == 2
+    assert metrics["ticket_medio"] == 26.0
+    assert count_unavailable_orders(data, categoria=["Casa"]) == 0
+    assert monthly_revenue(data, status=["entregue", "indisponível"])["receita_total"].tolist() == [18.0, 34.0]
+
+def test_exceptions_respect_both_status_and_category_filters() -> None:
+    data = sales_fixture()
+
+    assert calculate_dashboard_metrics(
+        data, status=["entregue", "cancelado", "status_desconhecido"]
+    )["pedidos_unavailable"] == 0
+    assert calculate_dashboard_metrics(data, status=None, categoria=["Casa"])["pedidos_unavailable"] == 0
+    assert calculate_dashboard_metrics(data, status=None, categoria=["Tech"])["pedidos_unavailable"] == 1
+    assert calculate_dashboard_metrics(
+        data, status=["indisponível"], categoria=["Casa"]
+    )["pedidos_unavailable"] == 0
+
 def test_cancellation_rate_uses_all_orders_and_only_canceled_numerator() -> None:
     data = sales_fixture()
 
@@ -89,6 +115,18 @@ def test_monthly_revenue_returns_sorted_months_for_selected_status() -> None:
     assert result["receita_total"].tolist() == [18.0, 57.0, 45.0]
 
 
+def test_monthly_revenue_matches_selected_filters_even_with_missing_dates() -> None:
+    data = sales_fixture()
+    data.loc[3, "data_hora_compra"] = pd.NaT
+
+    selected = monthly_revenue(data, status=["indisponível", "entregue"], categoria=["Tech"])
+
+    assert selected["mes_compra"].tolist() == ["Sem data"]
+    assert selected["receita_total"].sum() == calculate_revenue(
+        data, status=["indisponível", "entregue"], categoria=["Tech"]
+    )["receita_total"]
+
+
 def test_dashboard_metrics_bundle_uses_the_same_contract() -> None:
     data = sales_fixture()
 
@@ -96,5 +134,53 @@ def test_dashboard_metrics_bundle_uses_the_same_contract() -> None:
 
     assert metrics["pedidos"] == 1
     assert metrics["clientes"] == 1
-    assert metrics["pedidos_unavailable"] == 1
+    assert metrics["pedidos_unavailable"] == 0
     assert metrics["taxa_cancelamento"] == 1 / 4
+
+
+def test_analysis_matrix_shares_real_counts_and_distinct_row_totals() -> None:
+    from data_pilot.metrics import build_analysis_matrix
+
+    data = sales_fixture()
+    data.loc[1, "categoria"] = "Tech"
+    matrix = build_analysis_matrix(data, "Status", "Categoria", "Pedidos distintos")
+
+    assert matrix.loc["entregue", "Casa"] == 1
+    assert matrix.loc["entregue", "Tech"] == 1
+    assert matrix.loc["entregue", "Total"] == 1
+    assert matrix.loc["indisponível", "Tech"] == 1
+
+
+def test_analysis_matrix_default_matches_category_status_contract() -> None:
+    from data_pilot.metrics import build_analysis_matrix
+
+    matrix = build_analysis_matrix(sales_fixture(), "Categoria", "Status", "Pedidos distintos")
+
+    assert matrix.loc["Casa", "entregue"] == 1
+    assert matrix.loc["Casa", "cancelado"] == 1
+    assert matrix.loc["Casa", "Total"] == 2
+    assert matrix.loc["Tech", "indisponível"] == 1
+
+
+def test_analysis_matrix_revenue_ticket_and_missing_categories() -> None:
+    from data_pilot.metrics import build_analysis_matrix
+
+    data = sales_fixture()
+    data.loc[1, "categoria"] = "Tech"
+    data.loc[2, "categoria"] = None
+    ticket = build_analysis_matrix(data, "Status", "Categoria", "Ticket médio")
+    revenue = build_analysis_matrix(data, "Categoria", "Status", "Receita composta")
+
+    assert ticket.loc["entregue", "Total"] == 18.0
+    assert ticket.loc["entregue", "Casa"] == 12.0
+    assert revenue.loc["Sem categoria", "cancelado"] == 23.0
+    assert revenue.loc["Tech", "entregue"] == 6.0
+
+
+def test_analysis_matrix_without_column_keeps_single_total() -> None:
+    from data_pilot.metrics import build_analysis_matrix
+
+    result = build_analysis_matrix(sales_fixture(), "Ano", "Sem coluna", "Pedidos distintos")
+
+    assert result.columns.tolist() == ["Total"]
+    assert result.loc["2024", "Total"] == 4
