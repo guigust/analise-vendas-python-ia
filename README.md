@@ -17,17 +17,17 @@ Concluído nesta fase:
 - definição do contrato analítico preliminar para granularidade, categorias, status e receitas;
 - geração local preliminar de `data/processed/sales.csv` pelo notebook.
 - autenticação simulada no Streamlit, com estado de sessão, perfis fictícios e tela de login alinhada ao protótipo visual.
+- pipeline inicial em `src/data_pilot/data.py` para leitura, validação e padronização dos status;
+- testes focados do pipeline de dados.
 
 Ainda não implementado:
 
-- pipeline reutilizável em `src/data_pilot/data.py`;
 - funções de métricas em `src/data_pilot/metrics.py`;
 - painel Streamlit;
 - camada de chat;
-- testes automatizados;
 - validação completa da aplicação ponta a ponta.
 
-O contrato analítico foi definido para orientar a implementação. O pipeline reutilizável, os testes e a confirmação do denominador da taxa de cancelamento ainda estão pendentes.
+O contrato analítico foi definido para orientar a implementação. As métricas, o painel, o chat e a validação ponta a ponta ainda estão pendentes; o denominador da taxa de cancelamento foi confirmado como todos os pedidos.
 
 ### Checkpoint atual — login simulado
 
@@ -40,6 +40,10 @@ O checkpoint validado inclui:
 3. validar credencial inválida, credencial válida, perfil associado e saída da sessão.
 
 O shell interno do administrador foi iniciado com sidebar, cabeçalho, perfil, logout e navegação para as três áreas do protótipo. A tela de login também recebeu correção visual de largura e espaçamento para desktop e mobile. Dashboard, métricas, chat e o conteúdo da análise cruzada continuam pendentes; nenhuma métrica fictícia foi inserida.
+
+### Checkpoint atual — pipeline inicial de dados
+
+`src/data_pilot/data.py` lê `data/processed/sales_clean.csv` com a convenção `;`/`,` e valida as 17 colunas do contrato. O carregamento preserva o status recebido em `status_pedido_original`, normaliza os status conhecidos e classifica valores nulos, vazios ou não reconhecidos como `status_desconhecido`, sem remover pedidos ou convertê-los em cancelamento. A validação local carregou 113.425 linhas e 99.441 pedidos distintos do artefato publicado.
 
 ## Fonte dos dados
 
@@ -138,6 +142,7 @@ Nesta fase, a coleta informa que ainda não existem testes implementados.
 - Somente `delivered` representa venda concluída.
 - Somente `canceled` representa cancelamento confirmado.
 - `unavailable` será tratado como exceção operacional própria.
+- Todo pedido permanece no denominador da taxa de cancelamento; status não reconhecido será classificado como `status_desconhecido` e não será convertido em cancelamento.
 - `created`, `approved`, `processing`, `invoiced` e `shipped` serão analisados como etapas do fluxo da venda.
 - Serão calculadas separadamente a receita de itens (`price`), a receita de frete (`freight_value`) e a receita composta (`price + freight_value`).
 
