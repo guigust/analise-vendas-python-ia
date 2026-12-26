@@ -11,6 +11,7 @@ import streamlit as st
 from data_pilot.data import load_sales_data
 from data_pilot.metrics import (
     DELIVERED_STATUS,
+    FilterValue,
     UNAVAILABLE_STATUS,
     calculate_dashboard_metrics,
     filter_sales,
@@ -47,7 +48,17 @@ DASHBOARD_STYLES = """
         margin-bottom: 18px;
     }
 
+    .dp-dashboard-cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-rows: 1fr;
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+
     .dp-dashboard-card {
+        box-sizing: border-box;
+        min-width: 0;
         min-height: 132px;
         padding: 18px;
     }
@@ -64,6 +75,7 @@ DASHBOARD_STYLES = """
         font-size: clamp(20px, 2.5vw, 29px);
         font-weight: 800;
         letter-spacing: -.04em;
+        overflow-wrap: anywhere;
     }
 
     .dp-dashboard-card__note {
@@ -81,7 +93,9 @@ DASHBOARD_STYLES = """
     }
 
     .dp-dashboard-panel {
-        min-height: 360px;
+        box-sizing: border-box;
+        height: 440px;
+        overflow-y: auto;
         padding: 20px;
     }
 
@@ -100,6 +114,52 @@ DASHBOARD_STYLES = """
 
     .dp-dashboard-secondary {
         margin: 18px 0;
+    }
+
+    .dp-status-list { display: grid; gap: 13px; }
+    .dp-status-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        color: #172033;
+        font-size: 13px;
+    }
+    .dp-status-track {
+        grid-column: 1 / -1;
+        height: 7px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #edf0f6;
+    }
+    .dp-status-fill {
+        height: 100%;
+        border-radius: inherit;
+        background: #315efb;
+    }
+    .dp-status-row--cancelado .dp-status-fill { background: #d94b63; }
+    .dp-status-row--indisponível .dp-status-fill { background: #d88913; }
+
+    @media (max-width: 1100px) {
+        [data-testid="stHorizontalBlock"]:has(.dp-status-list) {
+            flex-direction: column;
+        }
+        [data-testid="stHorizontalBlock"]:has(.dp-status-list) > [data-testid="stColumn"] {
+            width: 100% !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+        }
+    }
+
+    @media (max-width: 1100px) {
+        .dp-dashboard-cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 600px) {
+        .dp-dashboard-cards {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 </style>
 """
@@ -135,18 +195,15 @@ def _format_number(value: int | float) -> str:
     return f"{value:,.0f}".replace(",", ".")
 
 
-def _render_card(label: str, value: str, note: str, variant: str = "") -> None:
-    """Renderiza um card visual do dashboard."""
+def _card_markup(label: str, value: str, note: str, variant: str = "") -> str:
+    """Monta o HTML de um card do dashboard."""
 
-    st.markdown(
-        f"""
-        <article class="dp-dashboard-card {escape(variant)}">
-            <div class="dp-dashboard-card__label">{escape(label)}</div>
-            <div class="dp-dashboard-card__value">{escape(value)}</div>
-            <div class="dp-dashboard-card__note">{escape(note)}</div>
-        </article>
-        """,
-        unsafe_allow_html=True,
+    return (
+        f'<article class="dp-dashboard-card {escape(variant)}">'
+        f'<div class="dp-dashboard-card__label">{escape(label)}</div>'
+        f'<div class="dp-dashboard-card__value">{escape(value)}</div>'
+        f'<div class="dp-dashboard-card__note">{escape(note)}</div>'
+        '</article>'
     )
 
 
@@ -168,8 +225,8 @@ def _status_options(data: pd.DataFrame) -> tuple[list[str], dict[str, str | None
     ordered = [status for status in known if status in available]
     ordered.extend(sorted(available.difference(ordered)))
 
-    labels = ["Entregue", "Todos os status"]
-    values: dict[str, str | None] = {"Entregue": DELIVERED_STATUS, "Todos os status": None}
+    labels = ["Todos os status", "Entregue"]
+    values: dict[str, str | None] = {"Todos os status": None, "Entregue": DELIVERED_STATUS}
     for status in ordered:
         label = STATUS_LABELS.get(status, status)
         if label not in labels:
@@ -178,7 +235,14 @@ def _status_options(data: pd.DataFrame) -> tuple[list[str], dict[str, str | None
     return labels, values
 
 
-def _render_filters(data: pd.DataFrame) -> tuple[str | None, str | None]:
+def _keep_all_exclusive(key: str, all_label: str) -> None:
+    """Impede combinar a opção total com opções individuais."""
+
+    if all_label in st.session_state[key]:
+        st.session_state[key] = [all_label]
+
+
+def _render_filters(data: pd.DataFrame) -> tuple[FilterValue, FilterValue]:
     """Renderiza os filtros do protótipo e retorna o recorte escolhido."""
 
     status_labels, status_values = _status_options(data)
@@ -186,31 +250,45 @@ def _render_filters(data: pd.DataFrame) -> tuple[str | None, str | None]:
         str(value) for value in data["categoria"].dropna().unique()
     )
 
-    with st.form("dashboard_filters"):
-        columns = st.columns([1, 1, 1], gap="medium")
-        with columns[0]:
-            selected_status_label = st.selectbox(
-                "Status do pedido",
-                status_labels,
-                index=0,
-            )
-        with columns[1]:
-            selected_category = st.selectbox("Categoria", categories, index=0)
-        with columns[2]:
-            st.markdown("<div style='height: 28px'></div>", unsafe_allow_html=True)
-            st.form_submit_button("Aplicar filtros", type="primary", width="stretch")
+    columns = st.columns([1, 1, 1], gap="medium")
+    with columns[0]:
+        selected_status_labels = st.multiselect(
+            "Status do pedido", status_labels, default=["Entregue"],
+            key="dashboard_status_selection", select_all=False,
+            on_change=_keep_all_exclusive,
+            args=("dashboard_status_selection", "Todos os status"),
+        )
+    with columns[1]:
+        selected_categories = st.multiselect(
+            "Categoria", categories, default=["Todas as categorias"],
+            key="dashboard_category_selection", select_all=False,
+            on_change=_keep_all_exclusive,
+            args=("dashboard_category_selection", "Todas as categorias"),
+        )
+    with columns[2]:
+        st.markdown("<div style='height: 28px'></div>", unsafe_allow_html=True)
+        apply_filters = st.button("Aplicar filtros", type="primary", width="stretch")
 
-    selected_status = status_values[selected_status_label]
-    selected_category_value = (
-        None if selected_category == "Todas as categorias" else selected_category
+    if apply_filters:
+        st.session_state["dashboard_applied_status"] = selected_status_labels
+        st.session_state["dashboard_applied_categories"] = selected_categories
+    applied_status = st.session_state.get("dashboard_applied_status", ["Entregue"])
+    applied_categories = st.session_state.get("dashboard_applied_categories", ["Todas as categorias"])
+    status_values_selected = [status_values[label] for label in applied_status]
+    selected_status = (
+        None if not status_values_selected or None in status_values_selected
+        else status_values_selected
     )
-    return selected_status, selected_category_value
+    selected_category = (
+        None if not applied_categories or "Todas as categorias" in applied_categories
+        else applied_categories
+    )
+    return selected_status, selected_category
 
 
 def _render_cards(metrics: dict[str, float | int]) -> None:
     """Renderiza os cards principais e os indicadores complementares."""
 
-    primary = st.columns(4, gap="medium")
     cards = [
         (
             "Receita composta",
@@ -237,71 +315,102 @@ def _render_cards(metrics: dict[str, float | int]) -> None:
             "dp-dashboard-card--warning",
         ),
     ]
-    for column, card in zip(primary, cards, strict=True):
-        with column:
-            _render_card(*card)
+    cards.extend(
+        [
+            ("Receita de itens", _format_compact_currency(float(metrics["receita_item"])), "Sem frete", ""),
+            ("Receita de frete", _format_compact_currency(float(metrics["receita_frete"])), "Frete dos itens", ""),
+            ("Clientes distintos", _format_number(int(metrics["clientes"])), "No recorte", ""),
+        ]
+    )
+    st.markdown(
+        '<div class="dp-dashboard-cards">'
+        + "".join(_card_markup(*card) for card in cards)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
-    secondary = st.columns(3, gap="medium")
-    secondary_cards = [
-        ("Receita de itens", _format_compact_currency(float(metrics["receita_item"])), "Sem frete"),
-        ("Receita de frete", _format_compact_currency(float(metrics["receita_frete"])), "Frete dos itens"),
-        ("Clientes distintos", _format_number(int(metrics["clientes"])), "No recorte"),
-    ]
-    for column, card in zip(secondary, secondary_cards, strict=True):
-        with column:
-            _render_card(*card)
+
+def _render_status_list(distribution: dict[str, int]) -> None:
+    """Mantém a lista operacional de status do protótipo."""
+
+    maximum = max(distribution.values(), default=0)
+    rows = []
+    for status, count in sorted(distribution.items(), key=lambda item: -item[1]):
+        width = 100 * count / maximum if maximum else 0
+        rows.append(
+            f'<div class="dp-status-row dp-status-row--{escape(status)}">'
+            f'<span>{escape(STATUS_LABELS.get(status, status))}</span>'
+            f'<strong>{_format_number(count)}</strong>'
+            '<div class="dp-status-track">'
+            f'<div class="dp-status-fill" style="width:{width:.1f}%"></div>'
+            '</div></div>'
+        )
+    content = "".join(rows) if rows else "Nenhum pedido no recorte."
+    st.markdown(
+        '<article class="dp-dashboard-panel">'
+        '<h2 class="dp-dashboard-panel__title">Pedidos por status</h2>'
+        '<p class="dp-dashboard-panel__subtitle">Leitura operacional da base.</p>'
+        f'<div class="dp-status-list">{content}</div></article>',
+        unsafe_allow_html=True,
+    )
 
 
 def _render_charts(
     data: pd.DataFrame,
-    status: str | None,
-    categoria: str | None,
+    status: FilterValue,
+    categoria: FilterValue,
 ) -> None:
     """Renderiza receita mensal e distribuição operacional por status."""
 
-    chart_column, status_column = st.columns([1.7, 1], gap="medium")
-    with chart_column:
-        monthly = monthly_revenue(data, status=status, categoria=categoria)
-        chart = px.bar(
-            monthly,
-            x="mes_compra",
-            y="receita_total",
-            labels={"mes_compra": "Mês da compra", "receita_total": "Receita composta"},
-            title="Receita mensal",
-        )
-        chart.update_layout(
-            height=300,
-            margin={"l": 10, "r": 10, "t": 45, "b": 10},
-            showlegend=False,
-        )
-        st.plotly_chart(chart, width="stretch")
+    with st.container(key="dashboard_charts"):
+        chart_column, status_column = st.columns([1.7, 1], gap="medium")
+        with chart_column:
+            monthly = monthly_revenue(data, status=status, categoria=categoria)
+            if "Sem data" in monthly["mes_compra"].values:
+                st.caption("Sem data: receita de pedidos sem data de compra, incluída no total do recorte.")
+            chart = px.bar(
+                monthly,
+                x="mes_compra",
+                y="receita_total",
+                labels={"mes_compra": "Mês da compra", "receita_total": "Receita composta"},
+                title="Receita mensal",
+            )
+            chart.update_layout(
+                height=300,
+                margin={"l": 10, "r": 10, "t": 45, "b": 10},
+                showlegend=False,
+            )
+            with st.container(border=True, height=440):
+                st.plotly_chart(chart, width="stretch")
 
-    with status_column:
-        status_data = filter_sales(data, status=None, categoria=categoria)
+        status_data = filter_sales(data, status=status, categoria=categoria)
         distribution = orders_by_status(status_data)
-        chart_data = pd.DataFrame(
-            {
-                "status": [STATUS_LABELS.get(key, key) for key in distribution],
-                "pedidos": list(distribution.values()),
-            }
-        ).sort_values("pedidos", ascending=True)
-        chart = px.bar(
-            chart_data,
-            x="pedidos",
-            y="status",
-            orientation="h",
-            labels={"pedidos": "Pedidos distintos", "status": "Status"},
-            title="Pedidos por status",
-            color="status",
-            text="pedidos",
-        )
-        chart.update_traces(textposition="outside", cliponaxis=False)
-        chart.update_layout(
-            height=300,
-            margin={"l": 10, "r": 45, "t": 45, "b": 10},
-            showlegend=False,
-        )
-        st.plotly_chart(chart, width="stretch")
+        with status_column:
+            _render_status_list(distribution)
+
+    chart_data = pd.DataFrame(
+        {
+            "status": [STATUS_LABELS.get(key, key) for key in distribution],
+            "pedidos": list(distribution.values()),
+        }
+    ).sort_values("pedidos", ascending=True)
+    chart = px.bar(
+        chart_data,
+        x="pedidos",
+        y="status",
+        orientation="h",
+        labels={"pedidos": "Pedidos distintos", "status": "Status"},
+        title="Pedidos por status — gráfico adicional",
+        color="status",
+        text="pedidos",
+    )
+    chart.update_traces(textposition="outside", cliponaxis=False)
+    chart.update_layout(
+        height=300,
+        margin={"l": 10, "r": 45, "t": 45, "b": 10},
+        showlegend=False,
+    )
+    st.plotly_chart(chart, width="stretch")
 
 
 def render_dashboard() -> None:
@@ -311,5 +420,10 @@ def render_dashboard() -> None:
     data = _load_dashboard_data()
     status, categoria = _render_filters(data)
     metrics = calculate_dashboard_metrics(data, status=status, categoria=categoria)
+    if status is None or set(status) != {DELIVERED_STATUS}:
+        st.markdown(
+            "A receita composta representa os valores no recorte selecionado; "
+            "status diferentes de Entregue não são vendas concluídas."
+        )
     _render_cards(metrics)
     _render_charts(data, status=status, categoria=categoria)
