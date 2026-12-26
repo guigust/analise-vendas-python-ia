@@ -258,7 +258,7 @@ def _render_sidebar(user: Mapping[str, Any], allowed_items: list[tuple[str, str,
                 label,
                 key=f"internal_nav_{page_key}",
                 type=button_type,
-                use_container_width=True,
+                width="stretch",
             ):
                 st.session_state[INTERNAL_PAGE_KEY] = page_key
                 st.rerun()
@@ -275,7 +275,7 @@ def _render_sidebar(user: Mapping[str, Any], allowed_items: list[tuple[str, str,
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Sair", key="internal_logout", use_container_width=True):
+        if st.button("Sair", key="internal_logout", width="stretch"):
             logout()
             st.session_state.pop(INTERNAL_PAGE_KEY, None)
             st.rerun()
@@ -335,4 +335,9 @@ def render_internal_shell(user: Mapping[str, Any] | None) -> None:
         """,
         unsafe_allow_html=True,
     )
-    _render_reserved_page(active_page)
+    if active_page[0] == "dashboard":
+        from data_pilot.ui.dashboard import render_dashboard
+
+        render_dashboard()
+    else:
+        _render_reserved_page(active_page)
