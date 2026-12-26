@@ -39,7 +39,7 @@ O checkpoint validado inclui:
 2. implementar o login simulado;
 3. validar credencial inválida, credencial válida, perfil associado e saída da sessão.
 
-O shell interno do administrador foi iniciado com sidebar, cabeçalho, perfil, logout e navegação para as três áreas do protótipo. Dashboard, métricas, chat e o conteúdo da análise cruzada continuam pendentes; nenhuma métrica fictícia foi inserida.
+O shell interno do administrador foi iniciado com sidebar, cabeçalho, perfil, logout e navegação para as três áreas do protótipo. A tela de login também recebeu correção visual de largura e espaçamento para desktop e mobile. Dashboard, métricas, chat e o conteúdo da análise cruzada continuam pendentes; nenhuma métrica fictícia foi inserida.
 
 ## Fonte dos dados
 
