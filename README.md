@@ -19,15 +19,15 @@ Concluído nesta fase:
 - autenticação simulada no Streamlit, com estado de sessão, perfis fictícios e tela de login alinhada ao protótipo visual.
 - pipeline inicial em `src/data_pilot/data.py` para leitura, validação e padronização dos status;
 - testes focados do pipeline de dados.
+- funções reutilizáveis de métricas em `src/data_pilot/metrics.py` e testes de negócio.
 
 Ainda não implementado:
 
-- funções de métricas em `src/data_pilot/metrics.py`;
 - painel Streamlit;
 - camada de chat;
 - validação completa da aplicação ponta a ponta.
 
-O contrato analítico foi definido para orientar a implementação. As métricas, o painel, o chat e a validação ponta a ponta ainda estão pendentes; o denominador da taxa de cancelamento foi confirmado como todos os pedidos.
+O contrato analítico foi definido para orientar a implementação. O painel, o chat e a validação ponta a ponta ainda estão pendentes; o denominador da taxa de cancelamento foi confirmado como todos os pedidos.
 
 ### Checkpoint atual — login simulado
 
@@ -44,6 +44,10 @@ O shell interno do administrador foi iniciado com sidebar, cabeçalho, perfil, l
 ### Checkpoint atual — pipeline inicial de dados
 
 `src/data_pilot/data.py` lê `data/processed/sales_clean.csv` com a convenção `;`/`,` e valida as 17 colunas do contrato. O carregamento preserva o status recebido em `status_pedido_original`, normaliza os status conhecidos e classifica valores nulos, vazios ou não reconhecidos como `status_desconhecido`, sem remover pedidos ou convertê-los em cancelamento. A validação local carregou 113.425 linhas e 99.441 pedidos distintos do artefato publicado.
+
+### Checkpoint atual — métricas reutilizáveis
+
+`src/data_pilot/metrics.py` fornece receita de itens, frete e total, pedidos e clientes distintos, ticket médio, pedidos indisponíveis, taxa de cancelamento, distribuição por status, receita mensal e um resumo para os cards do dashboard. O recorte padrão é `entregue`; o cancelamento usa todos os pedidos no denominador e somente `cancelado` no numerador. Os testes focados e a suíte completa atual têm 10 testes aprovados.
 
 ## Fonte dos dados
 
