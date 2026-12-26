@@ -181,7 +181,7 @@ def render_login() -> None:
         submitted = st.form_submit_button(
             "Entrar no protótipo",
             type="primary",
-            use_container_width=True,
+            width="stretch",
         )
 
         st.markdown(

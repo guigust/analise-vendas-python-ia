@@ -20,10 +20,10 @@ Concluído nesta fase:
 - pipeline inicial em `src/data_pilot/data.py` para leitura, validação e padronização dos status;
 - testes focados do pipeline de dados.
 - funções reutilizáveis de métricas em `src/data_pilot/metrics.py` e testes de negócio.
+- Dashboard administrativo com filtros, cards e gráficos baseado nas métricas reais.
 
 Ainda não implementado:
 
-- painel Streamlit;
 - camada de chat;
 - validação completa da aplicação ponta a ponta.
 
@@ -47,7 +47,11 @@ O shell interno do administrador foi iniciado com sidebar, cabeçalho, perfil, l
 
 ### Checkpoint atual — métricas reutilizáveis
 
-`src/data_pilot/metrics.py` fornece receita de itens, frete e total, pedidos e clientes distintos, ticket médio, pedidos indisponíveis, taxa de cancelamento, distribuição por status, receita mensal e um resumo para os cards do dashboard. O recorte padrão é `entregue`; o cancelamento usa todos os pedidos no denominador e somente `cancelado` no numerador. Os testes focados e a suíte completa atual têm 10 testes aprovados.
+`src/data_pilot/metrics.py` fornece receita de itens, frete e total, pedidos e clientes distintos, ticket médio, pedidos indisponíveis, taxa de cancelamento, distribuição por status, receita mensal e um resumo para os cards do dashboard. O recorte padrão é `entregue`; o cancelamento usa todos os pedidos no denominador e somente `cancelado` no numerador. Os testes focados e a suíte completa atual têm 11 testes aprovados.
+
+### Checkpoint atual — Dashboard administrativo
+
+O Dashboard foi conectado ao shell interno e reproduz a estrutura principal do protótipo: filtros de status e categoria, cards de receita composta, pedidos, ticket médio e exceções, indicadores complementares de receita de itens/frete e clientes, gráfico de receita mensal e distribuição de pedidos por status. Os valores vêm de `data.py` e `metrics.py`; não são números fixos do protótipo. A jornada administrativa, a troca para `Todos os status` e os dois gráficos são cobertas por regressão Streamlit.
 
 ## Fonte dos dados
 
