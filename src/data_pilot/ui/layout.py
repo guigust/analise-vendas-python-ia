@@ -288,13 +288,13 @@ def render_internal_shell(user: Mapping[str, Any] | None) -> None:
         f"""
         <header class="dp-shell-topbar">
             <div>
-                <p class="dp-eyebrow">Protótipo da aplicação</p>
+                <p class="dp-eyebrow">Análise de vendas</p>
                 <h1 class="dp-shell-title">{title}</h1>
                 <p class="dp-shell-subtitle">{subtitle}</p>
             </div>
             <div class="dp-status-pill">
                 <span class="dp-status-dot"></span>
-                Layout em construção
+                Base Olist · 2016 a 2018
             </div>
         </header>
         """,
