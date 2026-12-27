@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pandas as pd
@@ -173,9 +173,49 @@ def monthly_revenue(
 
 
 ANALYSIS_DIMENSIONS = ("Categoria", "Status", "Mês", "Ano", "Hora da compra")
+TOTAL_ROW_OPTION = "Total da linha"
 ANALYSIS_METRICS = (
     "Pedidos distintos", "Receita composta", "Itens", "Clientes distintos", "Ticket médio"
 )
+
+def _analysis_dimensions(data: pd.DataFrame) -> dict[str, pd.Series]:
+    """Deriva os mesmos valores para filtros e eixos da matriz."""
+
+    dates = pd.to_datetime(data["data_hora_compra"], errors="coerce")
+    return {
+        "Categoria": data["categoria"].astype("string").fillna("Sem categoria"),
+        "Status": data["status_pedido"].astype("string").fillna("status_desconhecido"),
+        "Mês": dates.dt.to_period("M").astype("string").fillna("Sem informação"),
+        "Ano": dates.dt.year.astype("Int64").astype("string").fillna("Sem informação"),
+        "Hora da compra": dates.dt.hour.astype("Int64").astype("string").fillna("Sem informação"),
+    }
+
+def analysis_dimension_values(data: pd.DataFrame, dimension: str) -> list[str]:
+    """Retorna valores disponíveis para selecionar em uma dimensão."""
+
+    validate_sales_columns(data)
+    if dimension not in ANALYSIS_DIMENSIONS:
+        raise ValueError("Dimensão de análise desconhecida.")
+    return sorted(_analysis_dimensions(data)[dimension].unique().tolist())
+
+def filter_analysis_data(
+    data: pd.DataFrame, selections: Mapping[str, Sequence[str]]
+) -> pd.DataFrame:
+    """Aplica os valores selecionados às linhas antes de qualquer agregação.
+
+    Uma dimensão ausente do mapeamento representa todos os seus valores;
+    uma seleção explícita vazia não representa todos os registros.
+    """
+
+    validate_sales_columns(data)
+    unknown = set(selections).difference(ANALYSIS_DIMENSIONS)
+    if unknown:
+        raise ValueError(f"Dimensões de análise desconhecidas: {sorted(unknown)}")
+    dimensions = _analysis_dimensions(data)
+    mask = pd.Series(True, index=data.index)
+    for dimension, values in selections.items():
+        mask &= dimensions[dimension].isin(values)
+    return data.loc[mask].copy()
 
 
 def _analysis_group_values(
@@ -204,7 +244,7 @@ def build_analysis_matrix(
 
     validate_sales_columns(data)
     if row_dimension not in ANALYSIS_DIMENSIONS or column_dimension not in (
-        *ANALYSIS_DIMENSIONS, "Sem coluna"
+        *ANALYSIS_DIMENSIONS, TOTAL_ROW_OPTION
     ):
         raise ValueError("Dimensão de análise desconhecida.")
     if row_dimension == column_dimension:
@@ -214,24 +254,17 @@ def build_analysis_matrix(
     if data.empty:
         return pd.DataFrame(columns=["Total"]).rename_axis(index=row_dimension)
 
-    dates = pd.to_datetime(data["data_hora_compra"], errors="coerce")
-    dimensions = {
-        "Categoria": data["categoria"].astype("string").fillna("Sem categoria"),
-        "Status": data["status_pedido"].astype("string").fillna("status_desconhecido"),
-        "Mês": dates.dt.to_period("M").astype("string").fillna("Sem informação"),
-        "Ano": dates.dt.year.astype("Int64").astype("string").fillna("Sem informação"),
-        "Hora da compra": dates.dt.hour.astype("Int64").astype("string").fillna("Sem informação"),
-    }
+    dimensions = _analysis_dimensions(data)
     prepared = data.copy()
     prepared["_analysis_row"] = dimensions[row_dimension]
     prepared["_analysis_column"] = (
-        "Total" if column_dimension == "Sem coluna" else dimensions[column_dimension]
+        "Total" if column_dimension == TOTAL_ROW_OPTION else dimensions[column_dimension]
     )
 
     values = _analysis_group_values(prepared, ["_analysis_row", "_analysis_column"], metric)
     matrix = values.unstack(fill_value=0)
     totals = _analysis_group_values(prepared, ["_analysis_row"], metric)
-    if column_dimension != "Sem coluna":
+    if column_dimension != TOTAL_ROW_OPTION:
         matrix["Total"] = totals.reindex(matrix.index).fillna(0)
     matrix.index.name = row_dimension
     matrix.columns.name = column_dimension

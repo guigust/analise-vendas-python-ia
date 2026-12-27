@@ -180,7 +180,53 @@ def test_analysis_matrix_revenue_ticket_and_missing_categories() -> None:
 def test_analysis_matrix_without_column_keeps_single_total() -> None:
     from data_pilot.metrics import build_analysis_matrix
 
-    result = build_analysis_matrix(sales_fixture(), "Ano", "Sem coluna", "Pedidos distintos")
+    result = build_analysis_matrix(sales_fixture(), "Ano", "Total da linha", "Pedidos distintos")
 
     assert result.columns.tolist() == ["Total"]
     assert result.loc["2024", "Total"] == 4
+
+def test_detailed_analysis_filters_values_before_recalculating_totals() -> None:
+    from data_pilot.metrics import build_analysis_matrix, filter_analysis_data
+
+    data = sales_fixture()
+    data.loc[1, "categoria"] = "Tech"
+    selected = filter_analysis_data(data, {"Categoria": ["Tech"], "Status": ["entregue"]})
+    matrix = build_analysis_matrix(selected, "Status", "Categoria", "Pedidos distintos")
+
+    assert selected["id_pedido"].tolist() == ["A"]
+    assert matrix.loc["entregue", "Tech"] == 1
+    assert matrix.loc["entregue", "Total"] == 1
+    assert matrix.index.tolist() == ["entregue"]
+
+def test_detailed_analysis_supports_time_and_missing_values() -> None:
+    from data_pilot.metrics import analysis_dimension_values, filter_analysis_data
+
+    data = sales_fixture()
+    data.loc[3, "data_hora_compra"] = pd.NaT
+    data.loc[3, "categoria"] = None
+    assert "Sem categoria" in analysis_dimension_values(data, "Categoria")
+    assert "Sem informação" in analysis_dimension_values(data, "Mês")
+    selected = filter_analysis_data(data, {
+        "Categoria": ["Sem categoria"], "Mês": ["Sem informação"],
+        "Ano": ["Sem informação"], "Hora da compra": ["Sem informação"],
+    })
+    assert selected["id_pedido"].tolist() == ["C"]
+    assert filter_analysis_data(data, {"Status": []}).empty
+
+def test_detailed_analysis_multiple_values_compose_with_time_filters() -> None:
+    from data_pilot.metrics import build_analysis_matrix, filter_analysis_data
+
+    data = sales_fixture()
+    selected = filter_analysis_data(data, {
+        "Categoria": ["Casa", "Tech"],
+        "Status": ["entregue", "cancelado"],
+        "Mês": ["2024-01", "2024-02"],
+        "Ano": ["2024"],
+        "Hora da compra": ["0"],
+    })
+    matrix = build_analysis_matrix(selected, "Categoria", "Status", "Pedidos distintos")
+
+    assert selected["id_pedido"].tolist() == ["A", "A", "B"]
+    assert matrix.loc["Casa", "Total"] == 2
+    assert matrix.loc["Casa", "entregue"] == 1
+    assert matrix.loc["Casa", "cancelado"] == 1
