@@ -56,6 +56,8 @@ Rótulos das barras podem ser ocultados quando faltam espaço ou há várias sé
 
 A pergunta é enviada ao modelo com a descrição das ferramentas. Ele indica qual executar; a aplicação valida os argumentos, calcula o resultado com as mesmas funções do dashboard e o devolve para o modelo explicar. Cada resposta tem a seção **Consultas realizadas**, com a ferramenta, os argumentos e o resultado. Se nenhuma ferramenta foi usada, a tela avisa.
 
+![Conversa com o ranking de categorias por itens, receita e cancelamento](docs/images/conversa.png)
+
 | Ferramenta | O que retorna | Filtros |
 | --- | --- | --- |
 | `consultar_receita` | Receita dos itens, do frete e total | status, categoria |
