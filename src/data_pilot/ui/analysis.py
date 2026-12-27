@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from html import escape
 from math import log1p
+from typing import Any
 
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from data_pilot.auth.permissions import has_permission
+from data_pilot.chat import ChatError, create_client
+from data_pilot.interpretation import interpret_analysis, summarize_analysis
 from data_pilot.metrics import (
     ANALYSIS_DIMENSIONS,
     ANALYSIS_METRICS,
@@ -19,6 +23,8 @@ from data_pilot.metrics import (
     filter_analysis_data,
 )
 from data_pilot.ui.dashboard import STATUS_LABELS, _load_dashboard_data
+
+INTERPRETATION_KEY = "analysis_interpretation"
 
 ANALYSIS_STYLES = """
 <style>
@@ -270,6 +276,36 @@ def _render_extra_chart(
         st.plotly_chart(chart, width="stretch", key="analysis_extra_chart")
 
 
+def _render_interpretation(summary: dict[str, Any]) -> None:
+    """Oferece a leitura da matriz e a descarta quando o recorte muda."""
+
+    with st.container(border=True, key="analysis_interpretation_panel"):
+        st.markdown("### Interpretação")
+        st.caption(
+            "Envia ao OpenRouter somente a tabela agregada desta análise. "
+            "Confira o texto com os valores da matriz."
+        )
+        for note in summary["observacoes"]:
+            st.caption(note)
+        if st.button("Interpretar com IA", key="analysis_interpret", type="primary"):
+            st.session_state.pop(INTERPRETATION_KEY, None)
+            try:
+                with st.spinner("Interpretando a análise..."):
+                    client, model = create_client()
+                    text = interpret_analysis(summary, client, model)
+            except ChatError as error:
+                st.error(str(error))
+            else:
+                st.session_state[INTERPRETATION_KEY] = {"summary": summary, "text": text}
+
+        saved = st.session_state.get(INTERPRETATION_KEY)
+        if saved and saved["summary"] == summary:
+            # O cifrão é escapado para que "R$" não seja interpretado como fórmula.
+            st.markdown(saved["text"].replace("$", r"\$"))
+        with st.expander("Dados enviados"):
+            st.json(summary, expanded=False)
+
+
 def render_analysis() -> None:
     """Mostra análise operacional completa, sem substituir matriz pelo heatmap."""
 
@@ -333,6 +369,12 @@ def render_analysis() -> None:
             st.markdown("### Intensidade da métrica")
             st.caption("Heatmap calculado a partir das mesmas células da matriz.")
             _render_heatmap(labeled, metric)
+    from data_pilot.ui.login import get_authenticated_user
+
+    if has_permission(get_authenticated_user(), "chat"):
+        _render_interpretation(
+            summarize_analysis(selected_data, matrix, metric, active_selections)
+        )
     if visualization != "Sem gráfico adicional":
         display_modes = (("Valor absoluto",) if metric == "Ticket médio"
                          else ("Valor absoluto", "Percentual"))
