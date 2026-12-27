@@ -189,26 +189,6 @@ INTERNAL_STYLES = """
         background: #16a071;
     }
 
-    .dp-reserved-panel {
-        padding: 28px;
-        border: 1px solid var(--dp-line);
-        border-radius: 16px;
-        background: var(--dp-surface);
-        box-shadow: 0 12px 32px rgba(36, 58, 102, .08);
-    }
-
-    .dp-reserved-panel h2 {
-        margin: 0;
-        color: var(--dp-text);
-        font-size: 20px;
-    }
-
-    .dp-reserved-panel p {
-        margin: 10px 0 0;
-        color: var(--dp-muted);
-        line-height: 1.5;
-    }
-
     @media (max-width: 680px) {
         .dp-shell-topbar {
             display: block;
@@ -278,23 +258,8 @@ def _render_sidebar(user: Mapping[str, Any], allowed_items: list[tuple[str, str,
         if st.button("Sair", key="internal_logout", width="stretch"):
             logout()
             st.session_state.pop(INTERNAL_PAGE_KEY, None)
+            st.session_state.pop("chat_history", None)
             st.rerun()
-
-
-def _render_reserved_page(page: tuple[str, str, str, str]) -> None:
-    """Exibe a área autorizada sem inventar métricas ou conteúdo de negócio."""
-
-    _, _, title, subtitle = page
-    st.markdown(
-        f"""
-        <section class="dp-reserved-panel">
-            <h2>{title}</h2>
-            <p>{subtitle}</p>
-            <p>Esta área está reservada para a próxima etapa de implementação.</p>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 def render_internal_shell(user: Mapping[str, Any] | None) -> None:
@@ -343,5 +308,7 @@ def render_internal_shell(user: Mapping[str, Any] | None) -> None:
         from data_pilot.ui.analysis import render_analysis
 
         render_analysis()
-    else:
-        _render_reserved_page(active_page)
+    elif active_page[0] == "chat":
+        from data_pilot.ui.chat import render_chat
+
+        render_chat()
