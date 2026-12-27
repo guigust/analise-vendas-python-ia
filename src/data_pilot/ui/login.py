@@ -179,7 +179,7 @@ def render_login() -> None:
             autocomplete="current-password",
         )
         submitted = st.form_submit_button(
-            "Entrar no protótipo",
+            "Entrar",
             type="primary",
             width="stretch",
         )
@@ -187,9 +187,9 @@ def render_login() -> None:
         st.markdown(
             """
             <div class="dp-mock-note">
-                <strong>Ambiente de protótipo:</strong>
-                os perfis simulam permissões de navegação. A segurança real
-                será definida somente na implementação do backend.
+                <strong>Acesso demonstrativo:</strong>
+                usuários e senhas são fictícios e os perfis apenas controlam
+                a navegação. Não é uma autenticação de produção.
             </div>
             """,
             unsafe_allow_html=True,

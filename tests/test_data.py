@@ -50,6 +50,18 @@ def test_standardize_sales_data_preserves_original_status_and_rows() -> None:
     assert pd.api.types.is_datetime64_any_dtype(standardized["data_hora_compra"])
 
 
+def test_standardize_sales_data_removes_only_identical_rows() -> None:
+    data = make_sales_frame(["delivered", "delivered"])
+    data["id_pedido"] = "order-0"
+    data["id_item_pedido"] = [1, 2]
+    repeated = pd.concat([data, data.iloc[[0]]], ignore_index=True)
+
+    standardized = standardize_sales_data(repeated)
+
+    assert standardized["id_item_pedido"].tolist() == [1, 2]
+    assert len(repeated) == 3
+
+
 def test_validate_sales_columns_rejects_incomplete_data() -> None:
     with pytest.raises(ValueError, match="id_pedido"):
         validate_sales_columns(pd.DataFrame({"status_pedido": ["delivered"]}))
@@ -58,7 +70,8 @@ def test_validate_sales_columns_rejects_incomplete_data() -> None:
 def test_load_sales_data_reads_published_artifact() -> None:
     data = load_sales_data()
 
-    assert len(data) > 0
+    assert len(data) == 113425
+    assert not data.duplicated().any()
     assert "status_pedido_original" in data.columns
     assert data["status_pedido"].notna().all()
     assert pd.api.types.is_datetime64_any_dtype(data["data_hora_compra"])

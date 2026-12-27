@@ -80,7 +80,10 @@ def normalize_status(value: object) -> str:
 
 
 def standardize_sales_data(data: pd.DataFrame) -> pd.DataFrame:
-    """Valida e padroniza uma cópia da base sem descartar pedidos.
+    """Valida, remove linhas repetidas e padroniza uma cópia da base.
+
+    Somente linhas idênticas em todas as colunas são removidas; itens
+    diferentes do mesmo pedido são preservados.
 
     A coluna ``status_pedido_original`` preserva o valor recebido no arquivo
     de entrada. A coluna ``status_pedido`` passa a conter somente os rótulos
@@ -88,7 +91,7 @@ def standardize_sales_data(data: pd.DataFrame) -> pd.DataFrame:
     """
 
     validate_sales_columns(data)
-    standardized = data.copy()
+    standardized = data.drop_duplicates(ignore_index=True)
     standardized["status_pedido_original"] = standardized["status_pedido"]
     standardized["status_pedido"] = standardized["status_pedido"].map(
         normalize_status
