@@ -172,6 +172,57 @@ def monthly_revenue(
     )
 
 
+MISSING_CATEGORY = "não informada"
+MIN_ORDERS_FOR_RATE = 100
+CATEGORY_RANKING_CRITERIA = (
+    "itens", "receita_item", "preco_medio_item", "pedidos", "taxa_cancelamento"
+)
+
+
+def rank_categories(
+    data: pd.DataFrame, criterion: str, status: FilterValue = DELIVERED_STATUS
+) -> pd.DataFrame:
+    """Ordena as categorias identificadas do maior para o menor valor.
+
+    A taxa de cancelamento ignora ``status``, pois usa todos os pedidos da
+    categoria no denominador, e exige ``MIN_ORDERS_FOR_RATE`` pedidos para que
+    poucas ocorrências não liderem o resultado. Itens sem categoria informada
+    ficam fora da ordenação.
+    """
+
+    if criterion not in CATEGORY_RANKING_CRITERIA:
+        raise ValueError(f"Critério de ranking desconhecido: {criterion}.")
+
+    is_rate = criterion == "taxa_cancelamento"
+    selected = filter_sales(data, status=None if is_rate else status)
+    selected = selected.loc[
+        selected["categoria"].notna() & selected["categoria"].ne(MISSING_CATEGORY)
+    ]
+    grouped = selected.groupby("categoria")
+    ranking = pd.DataFrame({"pedidos": grouped["id_pedido"].nunique()})
+    if is_rate:
+        canceled = selected.loc[selected["status_pedido"].eq(CANCELED_STATUS)]
+        ranking["cancelados"] = (
+            canceled.groupby("categoria")["id_pedido"].nunique()
+            .reindex(ranking.index, fill_value=0)
+        )
+        ranking["valor"] = ranking["cancelados"] / ranking["pedidos"]
+        ranking = ranking.loc[ranking["pedidos"].ge(MIN_ORDERS_FOR_RATE)]
+    elif criterion == "itens":
+        ranking["valor"] = grouped["id_item_pedido"].count()
+    elif criterion == "receita_item":
+        ranking["valor"] = grouped["valor_item"].sum()
+    elif criterion == "preco_medio_item":
+        ranking["valor"] = grouped["valor_item"].mean()
+        ranking = ranking.dropna(subset=["valor"])
+    else:
+        ranking["valor"] = ranking["pedidos"]
+
+    return ranking.reset_index().sort_values(
+        ["valor", "categoria"], ascending=[False, True], ignore_index=True
+    )
+
+
 ANALYSIS_DIMENSIONS = ("Categoria", "Status", "Mês", "Ano", "Hora da compra")
 TOTAL_ROW_OPTION = "Total da linha"
 ANALYSIS_METRICS = (

@@ -13,6 +13,7 @@ from data_pilot.metrics import (
     count_unavailable_orders,
     monthly_revenue,
     orders_by_status,
+    rank_categories,
 )
 
 
@@ -230,3 +231,17 @@ def test_detailed_analysis_multiple_values_compose_with_time_filters() -> None:
     assert matrix.loc["Casa", "Total"] == 2
     assert matrix.loc["Casa", "entregue"] == 1
     assert matrix.loc["Casa", "cancelado"] == 1
+
+
+def test_category_ranking_separates_missing_and_small_categories(monkeypatch) -> None:
+    data = sales_fixture()
+    data["id_item_pedido"] = 1
+    assert rank_categories(data, "itens")["valor"].tolist() == [2]
+    assert rank_categories(data, "taxa_cancelamento").empty
+
+    monkeypatch.setattr("data_pilot.metrics.MIN_ORDERS_FOR_RATE", 2)
+    rates = rank_categories(data, "taxa_cancelamento").set_index("categoria")
+    assert rates["valor"].to_dict() == {"Casa": 0.5, "Tech": 0.0}
+
+    data["categoria"] = data["categoria"].replace("Tech", "não informada")
+    assert rank_categories(data, "pedidos", status=None)["categoria"].tolist() == ["Casa"]
