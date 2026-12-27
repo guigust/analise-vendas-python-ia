@@ -1,6 +1,8 @@
 # Data Pilot — análise de vendas
 
-Aplicação de estudo do bootcamp [Santander — Dados com Python e IA, da DIO](https://www.dio.me/). Ela permite explorar vendas da Olist em um dashboard e em uma análise cruzada interativa. Os indicadores são calculados em Python sobre a base operacional; a interface usa Streamlit e Plotly.
+Aplicação de estudo do bootcamp [Santander — Dados com Python e IA, da DIO](https://www.dio.me/). Ela permite explorar vendas da Olist em um dashboard, em uma análise cruzada interativa e em uma conversa em português. **O Python calcula todos os números; o modelo de linguagem escolhe a consulta e explica o resultado.** A interface usa Streamlit e Plotly, e a conversa usa o OpenRouter.
+
+![Dashboard com indicadores e receita mensal](docs/images/dashboard.png)
 
 ## Executar localmente
 
@@ -13,7 +15,21 @@ uv run streamlit run app.py
 
 Abra o endereço local informado pelo Streamlit. O arquivo `data/processed/sales_clean.csv` já acompanha o repositório para que a aplicação possa carregar a base operacional. O login usa perfis e credenciais fictícios definidos em `data/mock_users.json`: consulte esse arquivo localmente, sem usar credenciais pessoais. Os perfis controlam quais áreas aparecem na navegação; o acesso não é uma autenticação de produção.
 
-Após entrar, use **Dashboard** para acompanhar os indicadores ou **Análise cruzada** para investigar dimensões e métricas. A entrada **Conversa com os dados** aparece para perfis autorizados, mas exibe apenas uma área reservada, sem conversa funcional nem chamadas ao OpenRouter.
+Após entrar, use **Dashboard** para acompanhar os indicadores, **Análise cruzada** para investigar dimensões e métricas e **Conversa com os dados** para fazer perguntas em português. O Dashboard e a Análise cruzada funcionam sem chave; a conversa e a interpretação da análise precisam da configuração abaixo.
+
+| Usuário | Dashboard | Análise cruzada | Conversa e interpretação |
+| --- | :---: | :---: | :---: |
+| `admin` | sim | sim | sim |
+| `analista` | sim | sim | não |
+| `consulta` | sim | não | não |
+
+### Configurar o OpenRouter
+
+1. Crie uma chave em [openrouter.ai/keys](https://openrouter.ai/keys).
+2. Copie o modelo de configuração: `cp .env.example .env`.
+3. No `.env`, preencha `OPENROUTER_API_KEY`, sem aspas nem espaços, e reinicie a aplicação.
+
+`OPENROUTER_MODEL` vem com `openrouter/free`, que seleciona um modelo gratuito compatível com ferramentas. Modelos gratuitos têm limites de uso e podem falhar; é possível indicar outro modelo que aceite ferramentas. O `.env` é ignorado pelo Git e não deve ser publicado.
 
 ## Dashboard
 
@@ -34,20 +50,53 @@ Escolha **Linhas**, **Colunas**, **Métrica** e, se quiser, uma **Visualização
 
 Rótulos das barras podem ser ocultados quando faltam espaço ou há várias séries em tela pequena; os valores continuam acessíveis no gráfico interativo. No celular, barras com **Total da linha** mantêm os rótulos.
 
+![Análise cruzada com matriz e heatmap](docs/images/analise-cruzada.png)
+
+## Conversa com os dados
+
+A pergunta é enviada ao modelo com a descrição das ferramentas. Ele indica qual executar; a aplicação valida os argumentos, calcula o resultado com as mesmas funções do dashboard e o devolve para o modelo explicar. Cada resposta tem a seção **Consultas realizadas**, com a ferramenta, os argumentos e o resultado. Se nenhuma ferramenta foi usada, a tela avisa.
+
+| Ferramenta | O que retorna | Filtros |
+| --- | --- | --- |
+| `consultar_receita` | Receita dos itens, do frete e total | status, categoria |
+| `consultar_pedidos` | Pedidos distintos | status, categoria |
+| `consultar_ticket_medio` | Receita total por pedido distinto | status, categoria |
+| `consultar_clientes` | Clientes distintos | status, categoria |
+| `consultar_receita_mensal` | Receita total por mês de compra | status, categoria |
+| `consultar_taxa_cancelamento` | Cancelados sobre todos os pedidos da base | nenhum |
+| `consultar_pedidos_por_status` | Pedidos distintos em cada status | nenhum |
+| `consultar_ranking_categorias` | Categorias ordenadas por itens, receita sem frete, preço médio por item, pedidos ou taxa de cancelamento | critério, status, limite |
+
+Sem status informado, o recorte é **Entregue**. No ranking por taxa de cancelamento, entram todos os status e somente categorias com pelo menos 100 pedidos; itens sem categoria informada ficam fora de qualquer ranking.
+
+Exemplos: “Qual foi a receita total?”, “Compare o ticket médio de telefonia e brinquedos” e “Qual categoria mais vendeu?”.
+
+São enviados ao OpenRouter a pergunta, as mensagens recentes da conversa, o período e as categorias da base e os resultados agregados. Linhas de pedidos e identificadores da base não são enviados. Não informe dados pessoais nas perguntas.
+
+**Limites:** não há consultas por estado, cidade, produto ou vendedor, nem previsões. O modelo é instruído a informar quando não pode responder, mas pode errar: confira os números em **Consultas realizadas**.
+
+## Melhoria escolhida: análise cruzada com interpretação
+
+Além do painel e da conversa, o projeto inclui a análise cruzada descrita acima e o botão **Interpretar com IA**, disponível para o perfil `admin`. O Python prepara o valor geral, os destaques e as participações do recorte; o modelo recebe essa tabela agregada e escreve uma leitura dos padrões, sem calcular valores nem afirmar causas.
+
+Tabelas por categoria ou status são limitadas às 15 maiores linhas, e as colunas, a 10; a tela avisa quando há redução. **Dados enviados** mostra o conteúdo exato, e a interpretação é descartada quando a análise muda.
+
 ## Base de dados e procedência
 
 A fonte é o [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Os dados publicados para a aplicação são uma adaptação dos arquivos de pedidos, itens, clientes, produtos e tradução de categorias. A página da fonte informa licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); o uso declarado aqui é de estudo e portfólio, sem exploração comercial. A atribuição, as transformações e as condições de redistribuição estão em [`data/LICENSE.md`](data/LICENSE.md). Os arquivos brutos não são distribuídos neste repositório.
 
 Para reconstruir a base a partir da fonte, baixe no Kaggle os arquivos `olist_orders_dataset.csv`, `olist_order_items_dataset.csv`, `olist_customers_dataset.csv`, `olist_products_dataset.csv` e `product_category_name_translation.csv` e coloque-os em `data/raw/`. Execute, em ordem, `notebooks/01_exploracao_olist.ipynb` (gera o `sales.csv` de rastreabilidade) e `notebooks/02_analise_status_metricas_olist.ipynb` (gera a base operacional `sales_clean.csv` e tabelas auxiliares). Inicie o JupyterLab com `uv run jupyter lab`. Os notebooks registram a transformação; a geração a partir dos arquivos brutos ainda reside neles, não em um comando de pipeline independente.
 
-A base preserva pedidos sem itens nas junções exploratórias. O arquivo operacional mantém os campos selecionados e padroniza os status; `src/data_pilot/data.py` lê e valida esse CSV, enquanto `src/data_pilot/metrics.py` concentra as métricas do dashboard e da análise cruzada. Valores ausentes ou não reconhecidos de status são classificados como `status_desconhecido`, sem serem convertidos em cancelamentos.
+A base preserva pedidos sem itens nas junções exploratórias. O arquivo operacional mantém os campos selecionados e padroniza os status; `src/data_pilot/data.py` lê e valida esse CSV e remove linhas idênticas, se houver, enquanto `src/data_pilot/metrics.py` concentra as métricas do dashboard, da análise cruzada e da conversa. Valores ausentes ou não reconhecidos de status são classificados como `status_desconhecido`, sem serem convertidos em cancelamentos.
 
 ## Organização e verificação
 
 - `app.py`: entrada do Streamlit;
 - `src/data_pilot/data.py`: leitura e validação da base operacional;
-- `src/data_pilot/metrics.py`: filtros, indicadores e matriz analítica;
-- `src/data_pilot/ui/`: login, navegação, dashboard e análise cruzada;
+- `src/data_pilot/metrics.py`: filtros, indicadores, ranking e matriz analítica;
+- `src/data_pilot/chat.py`: ferramentas e comunicação com o OpenRouter;
+- `src/data_pilot/interpretation.py`: resumo e interpretação da análise cruzada;
+- `src/data_pilot/ui/`: login, navegação, dashboard, análise cruzada e conversa;
 - `notebooks/`: exploração e preparo da base;
 - `tests/`: testes de dados, métricas e interface.
 
@@ -58,4 +107,4 @@ bash scripts/check_env.sh
 uv run pytest -q
 ```
 
-Os testes incluem interações de interface pela API de teste do Streamlit. Eles não substituem uma avaliação ponta a ponta de todas as jornadas em um navegador nem uma validação da área de conversa. Não inclua arquivos de ambiente, chaves ou dados brutos no versionamento.
+Os testes incluem interações de interface pela API de teste do Streamlit. O OpenRouter é simulado nos testes, que não consomem a chave nem avaliam a qualidade das respostas de um modelo real. Não inclua arquivos de ambiente, chaves ou dados brutos no versionamento.

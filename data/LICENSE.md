@@ -55,6 +55,12 @@ A preparação registrada nos notebooks:
 
 As colunas de quantidade derivada e as estimativas baseadas no menor preço são análises exploratórias. Elas não são campos originais da fonte e não substituem os valores originais para cálculo oficial de receita.
 
+Ao carregar o arquivo, a aplicação também remove linhas idênticas, se houver. A versão publicada não contém linhas repetidas.
+
+## Uso na conversa e na interpretação
+
+Os recursos que usam o OpenRouter enviam somente resultados agregados e nomes de categorias. As linhas do arquivo e seus identificadores não são enviados.
+
 ## Finalidade
 
 O uso declarado deste projeto é estudo e portfólio, sem exploração comercial. A licença e as condições da fonte devem ser reconferidas antes de qualquer atualização ou redistribuição futura do dataset publicado. Este arquivo é uma documentação de procedência e não constitui parecer jurídico.
